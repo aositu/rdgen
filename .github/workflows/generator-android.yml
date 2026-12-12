@@ -1,9 +1,6 @@
 name: Custom Android Client Generator
 run-name: Custom Android Client Generator
 on:
-  push:
-    paths:
-      - '.github/workflows/generator-android.yml'
   workflow_dispatch:
     inputs:
       version:
@@ -69,7 +66,7 @@ jobs:
       rdgen: 'true'
       appname: 'ReoDesk'
       compname: 'ReoDesk'
-      filename: 'reo-rd-android'
+      filename: 'ReoDesk-android'
       androidappid: 'cc.reo.reodesk'
       server: 'rd.reo.cc'
       serverPort: '21116'
