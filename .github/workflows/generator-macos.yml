@@ -610,7 +610,13 @@ jobs:
             sed -i -e "s/MACOSX_DEPLOYMENT_TARGET = [0-9]*.[0-9]*;/MACOSX_DEPLOYMENT_TARGET = ${MIN_MACOS_VERSION};/" flutter/macos/Runner.xcodeproj/project.pbxproj
           fi
           sed -i -e "s/RustDesk.app/\"${{ env.appname }}.app\"/" build.py
-          ./build.py --flutter --hwcodec --unix-file-copy-paste ${{ matrix.job.extra-build-args }}
+          if [ "${{ matrix.job.arch }}" = "x86_64" ]; then
+            # x86_64 在 Apple Silicon 上交叉编译时 vcpkg 的 x64 ffmpeg 头文件不可用，
+            # 该腿去掉 hwcodec（软件编解码），保证 universal 包两个 slice 都能产出
+            ./build.py --flutter --unix-file-copy-paste ${{ matrix.job.extra-build-args }}
+          else
+            ./build.py --flutter --hwcodec --unix-file-copy-paste ${{ matrix.job.extra-build-args }}
+          fi
 
       # - name: Copy service file
       #   run: |
