@@ -67,7 +67,7 @@ jobs:
         job:
           - {
               target: x86_64-apple-darwin,
-              os: macos-26-intel, #macos-latest or macos-14 use M1 now, https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners/about-github-hosted-runners#:~:text=14%20GB-,macos%2Dlatest%20or%20macos%2D14,-The%20macos%2Dlatestlabel
+              os: macos-26, #macos-latest or macos-14 use M1 now, https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners/about-github-hosted-runners#:~:text=14%20GB-,macos%2Dlatest%20or%20macos%2D14,-The%20macos%2Dlatestlabel
               extra-build-args: "",
               extra-cargo-features: "",
               arch: x86_64,
@@ -808,6 +808,14 @@ jobs:
             exit 1
           fi
 
+      - name: upload app bundle for universal merge
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.job.arch }}
+          path: flutter/build/macos/Build/Products/Release/*.app
+          include-hidden-files: true
+          if-no-files-found: error
+
       - name: publish dmg to GitHub Release
         if: env.UPLOAD_ARTIFACT == 'true'
         uses: softprops/action-gh-release@v2
@@ -823,3 +831,59 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  merge-universal:
+    needs: build-for-macos
+    runs-on: macos-26
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: apps
+
+      - name: merge into universal app and build dmg
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install create-dmg
+          ARM_APP=$(ls -d apps/app-aarch64/*.app | head -n1)
+          X64_APP=$(ls -d apps/app-x86_64/*.app | head -n1)
+          echo "arm: $ARM_APP"; echo "x64: $X64_APP"
+          APP="ReoDesk.app"
+          rm -rf "$APP"; cp -R "$ARM_APP" "$APP"
+
+          MERGED=0
+          while IFS= read -r rel; do
+            if [ -f "$X64_APP/$rel" ]; then
+              lipo -create "$ARM_APP/$rel" "$X64_APP/$rel" -output "$APP/$rel"
+              echo "merged: $rel -> $(lipo -archs "$APP/$rel")"
+              MERGED=$((MERGED+1))
+            fi
+          done < <(cd "$ARM_APP" && find . -type f \( -perm -111 -o -name "*.dylib" \) | sed 's|^\./||')
+
+          echo "merged files: $MERGED"
+          lipo -info "$APP/Contents/MacOS/ReoDesk"
+
+          codesign --force --deep --sign - "$APP"
+          rm -f ReoDesk-macos-universal.dmg
+          create-dmg \
+            --volname "ReoDesk" \
+            --window-pos 200 120 \
+            --window-size 800 400 \
+            --icon-size 100 \
+            --icon "$APP" 200 190 \
+            --hide-extension "$APP" \
+            --app-drop-link 600 185 \
+            "ReoDesk-macos-universal.dmg" \
+            "$APP"
+          lipo -info "$APP/Contents/MacOS/ReoDesk"
+
+      - name: publish universal dmg to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: reo-1.5.5
+          name: ReoDesk 1.5.5 全平台
+          files: ReoDesk-macos-universal.dmg
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
