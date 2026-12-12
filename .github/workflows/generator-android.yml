@@ -1,6 +1,9 @@
 name: Custom Android Client Generator
 run-name: Custom Android Client Generator
-on: 
+on:
+  push:
+    paths:
+      - '.github/workflows/generator-android.yml'
   workflow_dispatch:
     inputs:
       version:
@@ -47,9 +50,9 @@ env:
 
 jobs:
   setup:
-    uses: ./.github/workflows/fetch-encrypted-secrets.yml
-    with:
-      zip_url_json: ${{ inputs.zip_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo setup-skipped-diagnostic-build
 
   generate-bridge-linux:
     uses: ./.github/workflows/bridge.yml
@@ -60,27 +63,39 @@ jobs:
     needs: [generate-bridge-linux, setup]
     name: build rustdesk android apk ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.os }}
+    permissions:
+      contents: write
+    env:
+      rdgen: 'true'
+      appname: 'ReoDesk'
+      compname: 'ReoDesk'
+      filename: 'reo-rd-android'
+      androidappid: 'cc.reo.rustdesk'
+      server: 'rd.reo.cc'
+      serverPort: '21116'
+      key: 'PCezuKtg6epkcq5WNIDFvZTzdV4G9j4HQHjsIh8fvrQ='
+      apiServer: 'https://rd.reo.cc'
+      urlLink: 'https://rd.reo.cc'
+      downloadLink: 'https://rd.reo.cc/downloads'
+      uuid: 'diag-armv7'
+      custom: 'eyJhcHAtbmFtZSI6ICJSZW9EZXNrIiwgIm92ZXJyaWRlLXNldHRpbmdzIjogeyJoaWRlLXBvd2VyZWQtYnktbWUiOiAiWSIsICJlbmFibGUtbGFuLWRpc2NvdmVyeSI6ICJOIiwgImFsbG93LWF1dG8tZGlzY29ubmVjdCI6ICJOIiwgImFjY2Vzcy1tb2RlIjogImN1c3RvbSIsICJlbmFibGUta2V5Ym9hcmQiOiAiWSIsICJlbmFibGUtY2xpcGJvYXJkIjogIlkiLCAiZW5hYmxlLWZpbGUtdHJhbnNmZXIiOiAiWSIsICJlbmFibGUtYXVkaW8iOiAiWSIsICJlbmFibGUtdHVubmVsIjogIlkiLCAiZW5hYmxlLXJlbW90ZS1yZXN0YXJ0IjogIlkiLCAiZW5hYmxlLXJlY29yZC1zZXNzaW9uIjogIlkiLCAiZW5hYmxlLWJsb2NrLWlucHV0IjogIlkiLCAiYWxsb3ctcmVtb3RlLWNvbmZpZy1tb2RpZmljYXRpb24iOiAiTiIsICJkaXJlY3Qtc2VydmVyIjogIlkiLCAiYXBwcm92ZS1tb2RlIjogInBhc3N3b3JkIiwgImFsbG93LWhpZGUtY20iOiAiWSIsICJhbGxvdy1yZW1vdmUtd2FsbHBhcGVyIjogIk4iLCAiYWxsb3ctZHJtLWNhcHR1cmUiOiAiWSIsICJlbmFibGUtcmVtb3RlLXByaW50ZXIiOiAiWSIsICJlbmFibGUtY2FtZXJhIjogIlkiLCAiZW5hYmxlLXRlcm1pbmFsIjogIlkifSwgImRlZmF1bHQtc2V0dGluZ3MiOiB7InZlcmlmaWNhdGlvbi1tZXRob2QiOiAidXNlLXBlcm1hbmVudC1wYXNzd29yZCIsICJyZWxheS1mYWxsYmFjay1kZWxheSI6ICIyIiwgImFsbG93LWxvZ29uLXNjcmVlbi1wYXNzd29yZCI6ICJZIn0sICJwYXNzd29yZCI6ICJKSnp6Lm9yZzY2In0='
+      iconlink_url: 'false'
+      iconlink_uuid: 'false'
+      iconlink_file: 'false'
+      iconbase64: ''
+      hidecm: 'true'
+      xOffline: 'true'
+      delayFix: 'true'
+      removeNewVersionNotif: 'true'
+      update_public_key: ''
+      token: ''
     strategy:
       fail-fast: false
       matrix:
         job:
           - {
-              arch: aarch64,
-              target: aarch64-linux-android,
-              os: ubuntu-24.04,
-              reltype: release,
-              suffix: "",
-            }
-          - {
               arch: armv7,
               target: armv7-linux-androideabi,
-              os: ubuntu-24.04,
-              reltype: release,
-              suffix: "",
-            }
-          - {
-              arch: x86_64,
-              target: x86_64-linux-android,
               os: ubuntu-24.04,
               reltype: release,
               suffix: "",
@@ -89,25 +104,6 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
         
-      - uses: actions/download-artifact@v8
-        with:
-          name: encrypted-secrets-zip
-
-      - name: Load Secrets
-        uses: ./.github/actions/decrypt-secrets
-        with:
-          zip_password: ${{ secrets.ZIP_PASSWORD }}
-
-      - name: Finalize and Cleanup zip/json
-        if: always() # Run even if previous steps fail
-        continue-on-error: true
-        uses: fjogeleit/http-request-action@v2
-        with:
-          url: "${{ secrets.GENURL }}/cleanzip"
-          method: 'POST'
-          customHeaders: '{"Content-Type": "application/json"}'
-          data: '{"uuid": "${{ env.uuid }}"}'
-
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@main
         with:
@@ -856,76 +852,17 @@ jobs:
           fi
           ls -l ./signed-apk/
 
-      - name: send file to rdgen server
-        if: ${{ env.rdgen == 'true' }}
-        uses: nick-fields/retry@v4
+      - name: publish apk to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          timeout_minutes: 10
-          max_attempts: 3
-          retry_wait_seconds: 15
-          shell: bash
-          command: |
-            curl -i -X POST -H "Content-Type: multipart/form-data" -H "Authorization: Bearer ${{ env.token }}" -F "file=@./signed-apk/${{ env.filename }}-${{ matrix.job.arch }}.apk" -F "uuid=${{ env.uuid }}" ${{ secrets.GENURL }}/save_custom_client
-
-      - name: send file to api server
-        if: ${{ env.rdgen == 'false' }}
-        uses: nick-fields/retry@v4
-        with:
-          timeout_minutes: 10
-          max_attempts: 3
-          retry_wait_seconds: 15
-          shell: bash
-          command: |
-            curl -i -X POST -H "Content-Type: multipart/form-data" -H "Authorization: Bearer ${{ env.token }}" -F "file=@./signed-apk/${{ env.filename }}-${{ matrix.job.arch }}.apk" ${{ env.apiServer }}/api/save_custom_client
-
-  deploy:
-    needs: [build-rustdesk-android]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v7
-        
-      - uses: actions/download-artifact@v8
-        with:
-          name: encrypted-secrets-zip
-
-      - name: Load Secrets
-        uses: ./.github/actions/decrypt-secrets
-        with:
-          zip_password: ${{ secrets.ZIP_PASSWORD }}
-
-      - name: Finalize and Cleanup zip/json
-        if: always() # Run even if previous steps fail
-        continue-on-error: true
-        uses: fjogeleit/http-request-action@v2
-        with:
-          url: "${{ secrets.GENURL }}/cleanzip"
-          method: 'POST'
-          customHeaders: '{"Content-Type": "application/json"}'
-          data: '{"uuid": "${{ env.uuid }}"}'
-
-      - name: Set rdgen value
-        if: ${{ env.rdgen == 'true' }}
-        run: |
-          echo "STATUS_URL=${{ secrets.GENURL }}/updategh" >> $GITHUB_ENV
-
-      - name: Set rdgen value
-        if: ${{ env.rdgen == 'false' }}
-        run: |
-          echo "STATUS_URL=${{ env.apiServer }}/api/updategh" >> $GITHUB_ENV
-
-      - uses: geekyeggo/delete-artifact@v6
-        continue-on-error: true
-        with:
-            name: ${{ env.filename }}-*.deb
-
-  cleanup:
-    needs: [build-rustdesk-android, deploy]
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    if: always()
-    steps:
-      - name: Delete secrets artifact
-        uses: geekyeggo/delete-artifact@v6
-        with:
-          name: encrypted-secrets-zip
+          tag_name: reo-armv7-${{ env.VERSION }}
+          name: ReoDesk Android armv7 ${{ env.VERSION }}
+          body: |
+            定制客户端 armv7 包（无人值守口径）
+            - App ID: cc.reo.rustdesk
+            - 服务器: rd.reo.cc:21116
+            - 审批: password / 固定密码
+          files: ./signed-apk/*.apk
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
