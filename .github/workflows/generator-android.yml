@@ -70,14 +70,14 @@ jobs:
       appname: 'ReoDesk'
       compname: 'ReoDesk'
       filename: 'reo-rd-android'
-      androidappid: 'cc.reo.rustdesk'
+      androidappid: 'cc.reo.reodesk'
       server: 'rd.reo.cc'
       serverPort: '21116'
       key: 'PCezuKtg6epkcq5WNIDFvZTzdV4G9j4HQHjsIh8fvrQ='
       apiServer: 'https://rd.reo.cc'
       urlLink: 'https://rd.reo.cc'
       downloadLink: 'https://rd.reo.cc/downloads'
-      uuid: 'diag-armv7'
+      uuid: 'diag-android'
       custom: 'eyJhcHAtbmFtZSI6ICJSZW9EZXNrIiwgIm92ZXJyaWRlLXNldHRpbmdzIjogeyJoaWRlLXBvd2VyZWQtYnktbWUiOiAiWSIsICJlbmFibGUtbGFuLWRpc2NvdmVyeSI6ICJOIiwgImFsbG93LWF1dG8tZGlzY29ubmVjdCI6ICJOIiwgImFjY2Vzcy1tb2RlIjogImN1c3RvbSIsICJlbmFibGUta2V5Ym9hcmQiOiAiWSIsICJlbmFibGUtY2xpcGJvYXJkIjogIlkiLCAiZW5hYmxlLWZpbGUtdHJhbnNmZXIiOiAiWSIsICJlbmFibGUtYXVkaW8iOiAiWSIsICJlbmFibGUtdHVubmVsIjogIlkiLCAiZW5hYmxlLXJlbW90ZS1yZXN0YXJ0IjogIlkiLCAiZW5hYmxlLXJlY29yZC1zZXNzaW9uIjogIlkiLCAiZW5hYmxlLWJsb2NrLWlucHV0IjogIlkiLCAiYWxsb3ctcmVtb3RlLWNvbmZpZy1tb2RpZmljYXRpb24iOiAiTiIsICJkaXJlY3Qtc2VydmVyIjogIlkiLCAiYXBwcm92ZS1tb2RlIjogInBhc3N3b3JkIiwgImFsbG93LWhpZGUtY20iOiAiWSIsICJhbGxvdy1yZW1vdmUtd2FsbHBhcGVyIjogIk4iLCAiYWxsb3ctZHJtLWNhcHR1cmUiOiAiWSIsICJlbmFibGUtcmVtb3RlLXByaW50ZXIiOiAiWSIsICJlbmFibGUtY2FtZXJhIjogIlkiLCAiZW5hYmxlLXRlcm1pbmFsIjogIlkifSwgImRlZmF1bHQtc2V0dGluZ3MiOiB7InZlcmlmaWNhdGlvbi1tZXRob2QiOiAidXNlLXBlcm1hbmVudC1wYXNzd29yZCIsICJyZWxheS1mYWxsYmFjay1kZWxheSI6ICIyIiwgImFsbG93LWxvZ29uLXNjcmVlbi1wYXNzd29yZCI6ICJZIn0sICJwYXNzd29yZCI6ICJKSnp6Lm9yZzY2In0='
       iconlink_url: 'false'
       iconlink_uuid: 'false'
@@ -94,8 +94,22 @@ jobs:
       matrix:
         job:
           - {
+              arch: aarch64,
+              target: aarch64-linux-android,
+              os: ubuntu-24.04,
+              reltype: release,
+              suffix: "",
+            }
+          - {
               arch: armv7,
               target: armv7-linux-androideabi,
+              os: ubuntu-24.04,
+              reltype: release,
+              suffix: "",
+            }
+          - {
+              arch: x86_64,
+              target: x86_64-linux-android,
               os: ubuntu-24.04,
               reltype: release,
               suffix: "",
@@ -855,7 +869,7 @@ jobs:
       - name: publish apk to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: reo-armv7-${{ env.VERSION }}
+          tag_name: reo-android-1.5.5
           name: ReoDesk Android armv7 ${{ env.VERSION }}
           body: |
             定制客户端 armv7 包（无人值守口径）
