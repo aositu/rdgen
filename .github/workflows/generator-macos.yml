@@ -812,8 +812,8 @@ jobs:
         if: env.UPLOAD_ARTIFACT == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: reo-macos-1.5.5
-          name: ReoDesk macOS 1.5.5
+          tag_name: reo-1.5.5
+          name: ReoDesk 1.5.5 全平台
           body: |
             定制客户端 macOS 包（无人值守口径）
             - App ID: cc.reo.reodesk
