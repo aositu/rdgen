@@ -67,7 +67,7 @@ jobs:
         job:
           - {
               target: x86_64-apple-darwin,
-              os: macos-26, #macos-latest or macos-14 use M1 now, https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners/about-github-hosted-runners#:~:text=14%20GB-,macos%2Dlatest%20or%20macos%2D14,-The%20macos%2Dlatestlabel
+              os: macos-26-intel, #macos-latest or macos-14 use M1 now, https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners/about-github-hosted-runners#:~:text=14%20GB-,macos%2Dlatest%20or%20macos%2D14,-The%20macos%2Dlatestlabel
               extra-build-args: "",
               extra-cargo-features: "",
               arch: x86_64,
@@ -159,22 +159,10 @@ jobs:
             --update-url "${{ env.downloadLink}}/api/version/latest" \
             --ed25519-public-key "${{ env.update_public_key }}"
 
-      - name: Cross-compile patch for x86_64 on Apple Silicon
-        if: ${{ matrix.job.arch == 'x86_64' }}
-        shell: bash
-        run: |
-          rustup target add x86_64-apple-darwin
-          sed -i '' -e 's|cargo build --locked --features|cargo build --target x86_64-apple-darwin --locked --features|' build.py
-          sed -i '' -e 's|cp target/release/liblibrustdesk.dylib target/release/librustdesk.dylib|cp target/x86_64-apple-darwin/release/liblibrustdesk.dylib target/release/librustdesk.dylib|' build.py
-          sed -i '' -e "s|mac_arch = 'arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'x86_64'|mac_arch = 'x86_64'|" build.py
-          sed -i '' -e 's|cp -rf ../target/release/service|cp -rf ../target/x86_64-apple-darwin/release/service|' build.py
-          grep -n "x86_64-apple-darwin\|mac_arch =" build.py | head
-
       - name: Install imagemagick and potrace and nasm and and
         shell: bash
         run: |
-          brew install imagemagick potrace nasm cmake gcc wget ninja
-          echo "$(brew --prefix imagemagick)/bin" >> $GITHUB_PATH
+          brew install potrace nasm cmake gcc wget ninja
 
       - name: Update macOS Info.plist and settings
         continue-on-error: false
