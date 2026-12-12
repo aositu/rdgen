@@ -159,6 +159,17 @@ jobs:
             --update-url "${{ env.downloadLink}}/api/version/latest" \
             --ed25519-public-key "${{ env.update_public_key }}"
 
+      - name: Cross-compile patch for x86_64 on Apple Silicon
+        if: ${{ matrix.job.arch == 'x86_64' }}
+        shell: bash
+        run: |
+          rustup target add x86_64-apple-darwin
+          sed -i '' -e 's|cargo build --locked --features|cargo build --target x86_64-apple-darwin --locked --features|' build.py
+          sed -i '' -e 's|cp target/release/liblibrustdesk.dylib target/release/librustdesk.dylib|cp target/x86_64-apple-darwin/release/liblibrustdesk.dylib target/release/librustdesk.dylib|' build.py
+          sed -i '' -e "s|mac_arch = 'arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'x86_64'|mac_arch = 'x86_64'|" build.py
+          sed -i '' -e 's|cp -rf ../target/release/service|cp -rf ../target/x86_64-apple-darwin/release/service|' build.py
+          grep -n "x86_64-apple-darwin\|mac_arch =" build.py | head
+
       - name: Install imagemagick and potrace and nasm and and
         shell: bash
         run: |
