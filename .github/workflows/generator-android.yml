@@ -866,7 +866,7 @@ jobs:
       - name: publish apk to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: reo-android-1.5.5
+          tag_name: reo-1.5.5
           name: ReoDesk Android armv7 ${{ env.VERSION }}
           body: |
             定制客户端 armv7 包（无人值守口径）
