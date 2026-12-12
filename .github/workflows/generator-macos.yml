@@ -1,9 +1,6 @@
 name: Custom macOS Client Generator
 run-name: Custom macOS Client Generator
 on:
-  push:
-    paths:
-      - '.github/workflows/generator-macos.yml'
   workflow_dispatch:
     inputs:
       version:
@@ -90,7 +87,7 @@ jobs:
       rdgen: 'true'
       appname: 'ReoDesk'
       compname: 'ReoDesk'
-      filename: 'reo-rd-macos'
+      filename: 'ReoDesk-macos'
       androidappid: 'cc.reo.reodesk'
       server: 'rd.reo.cc'
       serverPort: '21116'
