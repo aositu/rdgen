@@ -1,6 +1,9 @@
 name: Custom macOS Client Generator
 run-name: Custom macOS Client Generator
-on: 
+on:
+  push:
+    paths:
+      - '.github/workflows/generator-macos.yml'
   workflow_dispatch:
     inputs:
       version:
@@ -36,7 +39,7 @@ env:
   # vcpkg version: 2024.07.12
   VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
   ARMV7_VCPKG_COMMIT_ID: "6f29f12e82a8293156836ad81cc9bf5af41fe836"
-  VERSION: "${{ inputs.version }}"
+  VERSION: "${{ inputs.version || 'master' }}"
   NDK_VERSION: "r28c"
   #signing keys env variable checks
   ANDROID_SIGNING_KEY: "${{ secrets.ANDROID_SIGNING_KEY }}"
@@ -46,16 +49,18 @@ env:
 
 jobs:
   setup:
-    uses: ./.github/workflows/fetch-encrypted-secrets.yml
-    with:
-      zip_url_json: ${{ inputs.zip_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo setup-skipped-diagnostic-build
 
   generate-bridge:
     uses: ./.github/workflows/bridge.yml
     with:
-      version: ${{ inputs.version }}
+      version: ${{ inputs.version || 'master' }}
 
   build-for-macos:
+    permissions:
+      contents: write
     name: ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge, setup]
@@ -81,31 +86,40 @@ jobs:
               vcpkg-triplet: arm64-osx,
             }
     env:
-      STATUS_URL: "${{ secrets.GENURL }}/updategh"
+      STATUS_URL: ''
+      rdgen: 'true'
+      appname: 'ReoDesk'
+      compname: 'ReoDesk'
+      filename: 'reo-rd-macos'
+      androidappid: 'cc.reo.reodesk'
+      server: 'rd.reo.cc'
+      serverPort: '21116'
+      key: 'PCezuKtg6epkcq5WNIDFvZTzdV4G9j4HQHjsIh8fvrQ='
+      apiServer: 'https://rd.reo.cc'
+      urlLink: 'https://rd.reo.cc'
+      downloadLink: 'https://rd.reo.cc/downloads'
+      uuid: 'diag-macos'
+      custom: 'eyJhcHAtbmFtZSI6ICJSZW9EZXNrIiwgIm92ZXJyaWRlLXNldHRpbmdzIjogeyJoaWRlLXBvd2VyZWQtYnktbWUiOiAiWSIsICJlbmFibGUtbGFuLWRpc2NvdmVyeSI6ICJOIiwgImFsbG93LWF1dG8tZGlzY29ubmVjdCI6ICJOIiwgImFjY2Vzcy1tb2RlIjogImN1c3RvbSIsICJlbmFibGUta2V5Ym9hcmQiOiAiWSIsICJlbmFibGUtY2xpcGJvYXJkIjogIlkiLCAiZW5hYmxlLWZpbGUtdHJhbnNmZXIiOiAiWSIsICJlbmFibGUtYXVkaW8iOiAiWSIsICJlbmFibGUtdHVubmVsIjogIlkiLCAiZW5hYmxlLXJlbW90ZS1yZXN0YXJ0IjogIlkiLCAiZW5hYmxlLXJlY29yZC1zZXNzaW9uIjogIlkiLCAiZW5hYmxlLWJsb2NrLWlucHV0IjogIlkiLCAiYWxsb3ctcmVtb3RlLWNvbmZpZy1tb2RpZmljYXRpb24iOiAiTiIsICJkaXJlY3Qtc2VydmVyIjogIlkiLCAiYXBwcm92ZS1tb2RlIjogInBhc3N3b3JkIiwgImFsbG93LWhpZGUtY20iOiAiWSIsICJhbGxvdy1yZW1vdmUtd2FsbHBhcGVyIjogIk4iLCAiYWxsb3ctZHJtLWNhcHR1cmUiOiAiWSIsICJlbmFibGUtcmVtb3RlLXByaW50ZXIiOiAiWSIsICJlbmFibGUtY2FtZXJhIjogIlkiLCAiZW5hYmxlLXRlcm1pbmFsIjogIlkifSwgImRlZmF1bHQtc2V0dGluZ3MiOiB7InZlcmlmaWNhdGlvbi1tZXRob2QiOiAidXNlLXBlcm1hbmVudC1wYXNzd29yZCIsICJyZWxheS1mYWxsYmFjay1kZWxheSI6ICIyIiwgImFsbG93LWxvZ29uLXNjcmVlbi1wYXNzd29yZCI6ICJZIn0sICJwYXNzd29yZCI6ICJKSnp6Lm9yZzY2In0='
+      iconlink_url: 'false'
+      iconlink_uuid: 'false'
+      iconlink_file: 'false'
+      logolink_url: 'false'
+      logolink_uuid: 'false'
+      logolink_file: 'false'
+      privacylink_url: 'false'
+      privacylink_uuid: 'false'
+      privacylink_file: 'false'
+      hidecm: 'true'
+      xOffline: 'true'
+      delayFix: 'true'
+      removeNewVersionNotif: 'true'
+      update_public_key: ''
+      token: ''
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
         
-      - uses: actions/download-artifact@v8
-        with:
-          name: encrypted-secrets-zip
-
-      - name: Load Secrets
-        uses: ./.github/actions/decrypt-secrets
-        with:
-          zip_password: ${{ secrets.ZIP_PASSWORD }}
-
-      - name: Finalize and Cleanup zip/json
-        if: always() # Run even if previous steps fail
-        continue-on-error: true
-        uses: fjogeleit/http-request-action@v2
-        with:
-          url: "${{ secrets.GENURL }}/cleanzip"
-          method: 'POST'
-          customHeaders: '{"Content-Type": "application/json"}'
-          data: '{"uuid": "${{ env.uuid }}"}'
-
       - name: Export GitHub Actions cache environment variables
         uses: actions/github-script@v9
         with:
@@ -797,35 +811,18 @@ jobs:
             exit 1
           fi
 
-      - name: send file to rdgen server
-        if: ${{ env.rdgen == 'true' }}
-        shell: bash
-        run: |
-          curl -i -X POST \
-            -H "Content-Type: multipart/form-data" \
-            -H "Authorization: Bearer ${{ env.token }}" \
-            -F "file=@$GITHUB_WORKSPACE/${{ env.filename }}-${{ matrix.job.arch }}.dmg" \
-            -F "uuid=${{ env.uuid }}" \
-            "${{ secrets.GENURL }}/save_custom_client"
-        
-
-      - name: send file to api server
-        if: ${{ env.rdgen == 'false' }}
-        shell: bash
-        run: |
-          curl -i -X POST \
-            -H "Content-Type: multipart/form-data" \
-            -H "Authorization: Bearer ${{ env.token }}" \
-            -F "file=@$GITHUB_WORKSPACE/${{ env.filename }}-${{ matrix.job.arch }}.dmg" \
-            "${{ env.apiServer }}/api/save_custom_client"
-
-  cleanup:
-    needs: [build-for-macos]
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    if: always()
-    steps:
-      - name: Delete secrets artifact
-        uses: geekyeggo/delete-artifact@v6
+      - name: publish dmg to GitHub Release
+        if: env.UPLOAD_ARTIFACT == 'true'
+        uses: softprops/action-gh-release@v2
         with:
-          name: encrypted-secrets-zip
+          tag_name: reo-macos-1.5.5
+          name: ReoDesk macOS 1.5.5
+          body: |
+            定制客户端 macOS 包（无人值守口径）
+            - App ID: cc.reo.reodesk
+            - 服务器: rd.reo.cc:21116
+          files: ${{ env.filename }}-${{ matrix.job.arch }}.dmg
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
