@@ -820,7 +820,11 @@ jobs:
             --hide-extension "${{ env.appname }}.app" \
             --app-drop-link 600 185 \
             "${{ env.appname }}-${{ matrix.job.arch }}.dmg" \
-            "${{ env.appname }}.app"
+            "${{ env.appname }}.app" || {
+            echo "create-dmg failed, falling back to hdiutil"
+            rm -f "${{ env.appname }}-${{ matrix.job.arch }}.dmg"
+            hdiutil create -volname "${{ env.appname }}" -srcfolder "${{ env.appname }}.app" -ov -format UDZO "${{ env.appname }}-${{ matrix.job.arch }}.dmg"
+          }
           mv "${{ env.appname }}-${{ matrix.job.arch }}.dmg" $GITHUB_WORKSPACE/
   
       - name: Rename rustdesk
@@ -933,7 +937,11 @@ jobs:
             --hide-extension "$APP" \
             --app-drop-link 600 185 \
             "ReoDesk-macos-universal.dmg" \
-            "$APP"
+            "$APP" || {
+            echo "create-dmg failed, falling back to hdiutil"
+            rm -f ReoDesk-macos-universal.dmg
+            hdiutil create -volname ReoDesk -srcfolder "$APP" -ov -format UDZO ReoDesk-macos-universal.dmg
+          }
           lipo -info "$APP/Contents/MacOS/ReoDesk"
 
       - name: publish universal dmg to GitHub Release
