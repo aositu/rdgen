@@ -67,22 +67,14 @@ jobs:
         job:
           - {
               target: x86_64-apple-darwin,
-              os: macos-26-intel, #macos-latest or macos-14 use M1 now, https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners/about-github-hosted-runners#:~:text=14%20GB-,macos%2Dlatest%20or%20macos%2D14,-The%20macos%2Dlatestlabel
+              os: macos-15-intel, # Intel 原生编译，避免交叉编译的 dylib/vcpkg 问题
               extra-build-args: "",
               extra-cargo-features: "",
               arch: x86_64,
               vcpkg-triplet: x64-osx,
             }
-          - {
-              target: aarch64-apple-darwin,
-              os: macos-26,
-              # extra-build-args: "--disable-flutter-texture-render", # disable this for mac, because we see a lot of users reporting flickering both on arm and x64, and we can not confirm if texture rendering has better performance if htere is no vram, https://github.com/rustdesk/rustdesk/issues/6296
-              extra-build-args: "--screencapturekit",
-              extra-cargo-features: ",screencapturekit",
-              arch: aarch64,
-              vcpkg-triplet: arm64-osx,
-            }
     env:
+      VCPKG_DEFAULT_TRIPLET: ${{ matrix.job.vcpkg-triplet }}
       STATUS_URL: ''
       rdgen: 'true'
       appname: 'ReoDesk'
@@ -159,11 +151,31 @@ jobs:
             --update-url "${{ env.downloadLink}}/api/version/latest" \
             --ed25519-public-key "${{ env.update_public_key }}"
 
-      - name: Install imagemagick and potrace and nasm and and
+      - name: Cross-compile patch for x86_64 on Apple Silicon
+        if: ${{ false }}
         shell: bash
         run: |
-          brew install imagemagick potrace nasm cmake gcc wget ninja
-          echo "$(brew --prefix imagemagick)/bin" >> $GITHUB_PATH
+          rustup target add x86_64-apple-darwin
+          sed -i '' -e 's|cargo build --locked --features|cargo build --target x86_64-apple-darwin --locked --features|' build.py
+          sed -i '' -e 's|cp target/release/liblibrustdesk.dylib target/release/librustdesk.dylib|cp target/x86_64-apple-darwin/release/liblibrustdesk.dylib target/release/librustdesk.dylib|' build.py
+          sed -i '' -e "s|mac_arch = 'arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'x86_64'|mac_arch = 'x86_64'|" build.py
+          sed -i '' -e 's|cp -rf ../target/release/service|cp -rf ../target/x86_64-apple-darwin/release/service|' build.py
+          grep -n "x86_64-apple-darwin\|mac_arch =" build.py | head
+
+      - name: Install imagemagick and potrace and nasm and and
+        shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+          HOMEBREW_NO_ANALYTICS: 1
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_ANALYTICS=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
+          brew --version
+          for p in potrace nasm cmake wget ninja; do
+            brew list "$p" >/dev/null 2>&1 || brew install "$p" || echo "WARN: failed $p"
+          done
+          which nasm cmake ninja wget potrace || true
 
       - name: Update macOS Info.plist and settings
         continue-on-error: false
@@ -313,14 +325,25 @@ jobs:
           python themeColors.py
           
       - name: Install build runtime
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_ANALYTICS: 1
         run: |
-          brew install llvm create-dmg
-          # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
-          if command -v pkg-config &>/dev/null; then
-              echo "pkg-config is already installed"
-          else
-              brew install pkg-config
+          # 绕开 brew（Intel runner 上 brew 安装会长时间无响应）；llvm 本工作流未引用，跳过
+          if ! command -v create-dmg >/dev/null 2>&1; then
+            curl -fsSL -o /tmp/create-dmg https://raw.githubusercontent.com/create-dmg/create-dmg/master/create-dmg \
+              && sudo install -m 755 /tmp/create-dmg /usr/local/bin/create-dmg && echo "create-dmg installed" \
+              || echo "WARN: create-dmg fetch failed"
           fi
+          if [ ! -d /usr/local/share/create-dmg/support ]; then
+            rm -rf /tmp/cdmg && git clone --depth 1 -q https://github.com/create-dmg/create-dmg /tmp/cdmg \
+              && sudo mkdir -p /usr/local/share/create-dmg \
+              && sudo cp -R /tmp/cdmg/support /usr/local/share/create-dmg/ && echo "create-dmg support installed" \
+              || echo "WARN: create-dmg support fetch failed"
+          fi
+          for p in nasm cmake gcc wget ninja pkg-config; do
+            command -v "$p" >/dev/null 2>&1 && echo "have $p" || echo "MISSING $p"
+          done
 
       - name: Install NASM
         run: |
@@ -627,15 +650,26 @@ jobs:
           popd
 
       - name: Install build runtime
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_ANALYTICS: 1
         run: |
-          brew install llvm create-dmg nasm cmake gcc wget ninja
-          # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
-          if command -v pkg-config &>/dev/null; then
-              echo "pkg-config is already installed"
-          else
-              brew install pkg-config
+          # 绕开 brew（Intel runner 上 brew 安装会长时间无响应）；llvm 本工作流未引用，跳过
+          if ! command -v create-dmg >/dev/null 2>&1; then
+            curl -fsSL -o /tmp/create-dmg https://raw.githubusercontent.com/create-dmg/create-dmg/master/create-dmg \
+              && sudo install -m 755 /tmp/create-dmg /usr/local/bin/create-dmg && echo "create-dmg installed" \
+              || echo "WARN: create-dmg fetch failed"
           fi
-  
+          if [ ! -d /usr/local/share/create-dmg/support ]; then
+            rm -rf /tmp/cdmg && git clone --depth 1 -q https://github.com/create-dmg/create-dmg /tmp/cdmg \
+              && sudo mkdir -p /usr/local/share/create-dmg \
+              && sudo cp -R /tmp/cdmg/support /usr/local/share/create-dmg/ && echo "create-dmg support installed" \
+              || echo "WARN: create-dmg support fetch failed"
+          fi
+          for p in nasm cmake gcc wget ninja pkg-config; do
+            command -v "$p" >/dev/null 2>&1 && echo "have $p" || echo "MISSING $p"
+          done
+
       - name: Show version information (Rust, cargo, Clang)
         shell: bash
         run: |
@@ -786,7 +820,11 @@ jobs:
             --hide-extension "${{ env.appname }}.app" \
             --app-drop-link 600 185 \
             "${{ env.appname }}-${{ matrix.job.arch }}.dmg" \
-            "${{ env.appname }}.app"
+            "${{ env.appname }}.app" || {
+            echo "create-dmg failed, falling back to hdiutil"
+            rm -f "${{ env.appname }}-${{ matrix.job.arch }}.dmg"
+            hdiutil create -volname "${{ env.appname }}" -srcfolder "${{ env.appname }}.app" -ov -format UDZO "${{ env.appname }}-${{ matrix.job.arch }}.dmg"
+          }
           mv "${{ env.appname }}-${{ matrix.job.arch }}.dmg" $GITHUB_WORKSPACE/
   
       - name: Rename rustdesk
@@ -808,6 +846,14 @@ jobs:
             exit 1
           fi
 
+      - name: upload app bundle for universal merge
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.job.arch }}
+          path: flutter/build/macos/Build/Products/Release/*.app
+          include-hidden-files: true
+          if-no-files-found: error
+
       - name: publish dmg to GitHub Release
         if: env.UPLOAD_ARTIFACT == 'true'
         uses: softprops/action-gh-release@v2
@@ -823,3 +869,87 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  merge-universal:
+    needs: build-for-macos
+    runs-on: macos-26
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-x86_64
+          path: apps/x64
+
+      - name: fetch arm64 app from published dmg
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p arm
+          gh release download reo-1.5.5 -R "${{ github.repository }}" \
+            -p 'ReoDesk-macos-aarch64.dmg' -D arm --clobber
+          ls -lh arm
+          hdiutil attach arm/ReoDesk-macos-aarch64.dmg -nobrowse -readonly -mountpoint /tmp/armdmg
+          ARM_SRC=$(ls -d /tmp/armdmg/*.app | head -n1)
+          echo "arm src: $ARM_SRC"
+          rm -rf apps/arm && mkdir -p apps/arm
+          cp -R "$ARM_SRC" apps/arm/
+          hdiutil detach /tmp/armdmg -force || true
+          ls -d apps/arm/*.app
+          lipo -info apps/arm/*.app/Contents/MacOS/ReoDesk
+
+      - name: merge into universal app and build dmg
+        shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: |
+          set -euo pipefail
+          brew list create-dmg >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install create-dmg
+          ARM_APP=$(ls -d apps/arm/*.app | head -n1)
+          X64_APP=$(ls -d apps/x64/*.app | head -n1)
+          echo "arm: $ARM_APP"; echo "x64: $X64_APP"
+          lipo -info "$X64_APP/Contents/MacOS/ReoDesk"
+          APP="ReoDesk.app"
+          rm -rf "$APP"; cp -R "$ARM_APP" "$APP"
+
+          MERGED=0
+          while IFS= read -r rel; do
+            if [ -f "$X64_APP/$rel" ]; then
+              lipo -create "$ARM_APP/$rel" "$X64_APP/$rel" -output "$APP/$rel"
+              echo "merged: $rel -> $(lipo -archs "$APP/$rel")"
+              MERGED=$((MERGED+1))
+            fi
+          done < <(cd "$ARM_APP" && find . -type f \( -perm -111 -o -name "*.dylib" \) | sed 's|^\./||')
+
+          echo "merged files: $MERGED"
+          lipo -info "$APP/Contents/MacOS/ReoDesk"
+
+          codesign --force --deep --sign - "$APP"
+          rm -f ReoDesk-macos-universal.dmg
+          create-dmg \
+            --volname "ReoDesk" \
+            --window-pos 200 120 \
+            --window-size 800 400 \
+            --icon-size 100 \
+            --icon "$APP" 200 190 \
+            --hide-extension "$APP" \
+            --app-drop-link 600 185 \
+            "ReoDesk-macos-universal.dmg" \
+            "$APP" || {
+            echo "create-dmg failed, falling back to hdiutil"
+            rm -f ReoDesk-macos-universal.dmg
+            hdiutil create -volname ReoDesk -srcfolder "$APP" -ov -format UDZO ReoDesk-macos-universal.dmg
+          }
+          lipo -info "$APP/Contents/MacOS/ReoDesk"
+
+      - name: publish universal dmg to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: reo-1.5.5
+          name: ReoDesk 1.5.5 全平台
+          files: ReoDesk-macos-universal.dmg
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
