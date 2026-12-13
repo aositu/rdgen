@@ -335,6 +335,12 @@ jobs:
               && sudo install -m 755 /tmp/create-dmg /usr/local/bin/create-dmg && echo "create-dmg installed" \
               || echo "WARN: create-dmg fetch failed"
           fi
+          if [ ! -d /usr/local/share/create-dmg/support ]; then
+            rm -rf /tmp/cdmg && git clone --depth 1 -q https://github.com/create-dmg/create-dmg /tmp/cdmg \
+              && sudo mkdir -p /usr/local/share/create-dmg \
+              && sudo cp -R /tmp/cdmg/support /usr/local/share/create-dmg/ && echo "create-dmg support installed" \
+              || echo "WARN: create-dmg support fetch failed"
+          fi
           for p in nasm cmake gcc wget ninja pkg-config; do
             command -v "$p" >/dev/null 2>&1 && echo "have $p" || echo "MISSING $p"
           done
@@ -648,11 +654,17 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: 1
           HOMEBREW_NO_ANALYTICS: 1
         run: |
-          # 绕开 brew（Intel runner 上 brew 安装长时间无响应），create-dmg 直接用官方脚本
+          # 绕开 brew（Intel runner 上 brew 安装会长时间无响应）；llvm 本工作流未引用，跳过
           if ! command -v create-dmg >/dev/null 2>&1; then
-            curl -fsSL -o /usr/local/bin/create-dmg https://raw.githubusercontent.com/create-dmg/create-dmg/master/create-dmg \
-              && chmod +x /usr/local/bin/create-dmg && echo "create-dmg installed" \
+            curl -fsSL -o /tmp/create-dmg https://raw.githubusercontent.com/create-dmg/create-dmg/master/create-dmg \
+              && sudo install -m 755 /tmp/create-dmg /usr/local/bin/create-dmg && echo "create-dmg installed" \
               || echo "WARN: create-dmg fetch failed"
+          fi
+          if [ ! -d /usr/local/share/create-dmg/support ]; then
+            rm -rf /tmp/cdmg && git clone --depth 1 -q https://github.com/create-dmg/create-dmg /tmp/cdmg \
+              && sudo mkdir -p /usr/local/share/create-dmg \
+              && sudo cp -R /tmp/cdmg/support /usr/local/share/create-dmg/ && echo "create-dmg support installed" \
+              || echo "WARN: create-dmg support fetch failed"
           fi
           for p in nasm cmake gcc wget ninja pkg-config; do
             command -v "$p" >/dev/null 2>&1 && echo "have $p" || echo "MISSING $p"
