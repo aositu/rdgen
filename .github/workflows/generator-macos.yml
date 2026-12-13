@@ -67,7 +67,7 @@ jobs:
         job:
           - {
               target: x86_64-apple-darwin,
-              os: macos-26-intel, # Intel 原生编译，避免交叉编译的 dylib/vcpkg 问题
+              os: macos-15-intel, # Intel 原生编译，避免交叉编译的 dylib/vcpkg 问题
               extra-build-args: "",
               extra-cargo-features: "",
               arch: x86_64,
