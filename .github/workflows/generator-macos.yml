@@ -325,14 +325,19 @@ jobs:
           python themeColors.py
           
       - name: Install build runtime
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_ANALYTICS: 1
         run: |
-          brew install llvm create-dmg
-          # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
-          if command -v pkg-config &>/dev/null; then
-              echo "pkg-config is already installed"
-          else
-              brew install pkg-config
+          # 绕开 brew（Intel runner 上 brew 安装会长时间无响应）；llvm 本工作流未引用，跳过
+          if ! command -v create-dmg >/dev/null 2>&1; then
+            curl -fsSL -o /tmp/create-dmg https://raw.githubusercontent.com/create-dmg/create-dmg/master/create-dmg \
+              && sudo install -m 755 /tmp/create-dmg /usr/local/bin/create-dmg && echo "create-dmg installed" \
+              || echo "WARN: create-dmg fetch failed"
           fi
+          for p in nasm cmake gcc wget ninja pkg-config; do
+            command -v "$p" >/dev/null 2>&1 && echo "have $p" || echo "MISSING $p"
+          done
 
       - name: Install NASM
         run: |
