@@ -933,7 +933,7 @@ jobs:
 
           if [ -n "${MACOS_P12_BASE64:-}" ]; then
             echo "cert-signed universal app"
-            python3 -c "import base64,os; open(/tmp/cert.p12,wb).write(base64.b64decode(os.environ['MACOS_P12_BASE64']))"
+            python3 -c "import base64,os; open('/tmp/cert.p12','wb').write(base64.b64decode(os.environ['MACOS_P12_BASE64']))"
             KC=/tmp/reo-sign.keychain
             security create-keychain -p "$KC_PASS" "$KC" 2>/dev/null || true
             security unlock-keychain -p "$KC_PASS" "$KC"
