@@ -639,14 +639,19 @@ jobs:
           popd
 
       - name: Install build runtime
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+          HOMEBREW_NO_ANALYTICS: 1
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+          HOMEBREW_NO_ENV_HINTS: 1
         run: |
-          brew install llvm create-dmg nasm cmake gcc wget ninja
-          # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
-          if command -v pkg-config &>/dev/null; then
-              echo "pkg-config is already installed"
-          else
-              brew install pkg-config
-          fi
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_ANALYTICS=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 HOMEBREW_NO_ENV_HINTS=1
+          for p in llvm create-dmg nasm cmake gcc wget ninja pkg-config; do
+            if brew list "$p" >/dev/null 2>&1; then echo "have $p"; continue; fi
+            echo "installing $p"
+            brew install "$p" || echo "WARN: $p failed"
+          done
   
       - name: Show version information (Rust, cargo, Clang)
         shell: bash
