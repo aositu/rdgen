@@ -79,6 +79,8 @@ jobs:
       rdgen: 'true'
       appname: 'ReoDesk'
       compname: 'ReoDesk'
+      MACOS_P12_BASE64: ${{ secrets.MACOS_P12_BASE64 }}
+      MACOS_P12_PASSWORD: ${{ secrets.MACOS_P12_PASSWORD }}
       filename: 'ReoDesk-macos'
       androidappid: 'cc.reo.reodesk'
       server: 'rd.reo.cc'
@@ -731,7 +733,7 @@ jobs:
             ls -la "${{ env.appname }}.app/Contents" || echo "Contents not found"
             
             # Decode the certificate
-            echo "${{ secrets.MACOS_P12_BASE64 }}" | base64 --decode > certificate.p12
+            python3 -c "import base64,sys; open('certificate.p12','wb').write(base64.b64decode(sys.stdin.read()))" <<< "${{ secrets.MACOS_P12_BASE64 }}" 
             
             # Sign the app bundle and its contents
             if [ -d "${{ env.appname }}.app/Contents/MacOS" ]; then
@@ -739,7 +741,7 @@ jobs:
               MAIN_EXECUTABLE="${{ env.appname }}.app/Contents/MacOS/${{ env.appname }}"
               if [ -f "$MAIN_EXECUTABLE" ]; then
                 rcodesign sign --p12-file certificate.p12 --p12-password "${{ secrets.MACOS_P12_PASSWORD }}" \
-                  --code-signature-flags runtime "$MAIN_EXECUTABLE"
+                  "$MAIN_EXECUTABLE"
               else
                 echo "Main executable not found at expected path: $MAIN_EXECUTABLE"
                 # Try to find the actual executable
@@ -749,18 +751,18 @@ jobs:
                 if [ -n "$ACTUAL_EXECUTABLE" ]; then
                   echo "Found executable: $ACTUAL_EXECUTABLE"
                   rcodesign sign --p12-file certificate.p12 --p12-password "${{ secrets.MACOS_P12_PASSWORD }}" \
-                    --code-signature-flags runtime "${{ env.appname }}.app/Contents/MacOS/$ACTUAL_EXECUTABLE"
+                    "${{ env.appname }}.app/Contents/MacOS/$ACTUAL_EXECUTABLE"
                 fi
               fi
               
               echo "Signing frameworks..."
               find "${{ env.appname }}.app/Contents/Frameworks" -type f -not -name ".*" -exec \
                 rcodesign sign --p12-file certificate.p12 --p12-password "${{ secrets.MACOS_P12_PASSWORD }}" \
-                --code-signature-flags runtime {} \;
+                {} \;
               
               echo "Signing main bundle..."
               rcodesign sign --p12-file certificate.p12 --p12-password "${{ secrets.MACOS_P12_PASSWORD }}" \
-                --code-signature-flags runtime "${{ env.appname }}.app"
+                "${{ env.appname }}.app"
             else
               echo "Error: Invalid app bundle structure"
               exit 1
@@ -904,6 +906,9 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
           HOMEBREW_NO_INSTALL_CLEANUP: 1
+          MACOS_P12_BASE64: ${{ secrets.MACOS_P12_BASE64 }}
+          MACOS_P12_PASSWORD: ${{ secrets.MACOS_P12_PASSWORD }}
+          KC_PASS: reokcpass
         run: |
           set -euo pipefail
           brew list create-dmg >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install create-dmg
@@ -926,7 +931,21 @@ jobs:
           echo "merged files: $MERGED"
           lipo -info "$APP/Contents/MacOS/ReoDesk"
 
-          codesign --force --deep --sign - "$APP"
+          if [ -n "${MACOS_P12_BASE64:-}" ]; then
+            echo "cert-signed universal app"
+            python3 -c "import base64,os; open(/tmp/cert.p12,wb).write(base64.b64decode(os.environ['MACOS_P12_BASE64']))"
+            KC=/tmp/reo-sign.keychain
+            security create-keychain -p "$KC_PASS" "$KC" 2>/dev/null || true
+            security unlock-keychain -p "$KC_PASS" "$KC"
+            security import /tmp/cert.p12 -k "$KC" -P "$MACOS_P12_PASSWORD" -T /usr/bin/codesign >/dev/null
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$KC_PASS" "$KC" >/dev/null 2>&1
+            codesign --force --deep --sign "ReoDesk Self Signed" --keychain "$KC" "$APP"
+            codesign -dv --verbose=2 "$APP" 2>&1 | grep -E "Authority|Identifier" || true
+            rm -f /tmp/cert.p12
+          else
+            echo "ad-hoc fallback"
+            codesign --force --deep --sign - "$APP"
+          fi
           rm -f ReoDesk-macos-universal.dmg
           create-dmg \
             --volname "ReoDesk" \
