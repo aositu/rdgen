@@ -647,8 +647,8 @@ jobs:
           HOMEBREW_NO_ENV_HINTS: 1
         run: |
           export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_ANALYTICS=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 HOMEBREW_NO_ENV_HINTS=1
-          # llvm 只装二进制 bottle（无 bottle 时快速失败，避免源码编译卡死）；本工作流并未实际引用 llvm
-          brew list llvm >/dev/null 2>&1 || brew install --force-bottle llvm || echo "WARN: llvm skipped"
+          # llvm 本工作流未实际引用（无 opt/llvm、llvm-config 调用），跳过以免源码编译卡死
+          echo "skip llvm (unused by this workflow)"
           for p in create-dmg nasm cmake gcc wget ninja pkg-config; do
             if brew list "$p" >/dev/null 2>&1; then echo "have $p"; continue; fi
             echo "installing $p"
