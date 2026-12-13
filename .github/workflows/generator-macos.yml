@@ -939,7 +939,10 @@ jobs:
             security unlock-keychain -p "$KC_PASS" "$KC"
             security import /tmp/cert.p12 -k "$KC" -P "$MACOS_P12_PASSWORD" -T /usr/bin/codesign >/dev/null
             security set-key-partition-list -S apple-tool:,apple: -s -k "$KC_PASS" "$KC" >/dev/null 2>&1
+            security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+            security find-identity -p codesigning "$KC" | tail -2 || true
             codesign --force --deep --sign "ReoDesk Self Signed" --keychain "$KC" "$APP"
+            security list-keychains -d user -s $(security list-keychains -d user | tr -d '"' | grep -v "$KC")
             codesign -dv --verbose=2 "$APP" 2>&1 | grep -E "Authority|Identifier" || true
             rm -f /tmp/cert.p12
           else
